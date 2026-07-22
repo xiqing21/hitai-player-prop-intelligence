@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HitAI — The Origin Story</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface-raised: #1a1a26;
+    --border: #252535;
+    --text-primary: #e8e8ed;
+    --text-secondary: #a0a0b8;
+    --text-helper: #6b6b82;
+    --accent: #00e6a0;
+    --accent-blue: #5b9cf5;
+    --accent-red: #ff5e5e;
+    --accent-yellow: #f0c050;
+    --gradient: linear-gradient(135deg, #0a0a14 0%, #0f1420 50%, #0a0f18 100%);
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --sans-zh: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--sans), var(--sans-zh);
+    line-height: 1.72;
+    overflow-x: hidden;
+  }
+
+  /* ── Chapter Divider ── */
+  .chapter-marker {
+    display: flex; align-items: center; gap: 2vw;
+    max-width: 800px; margin: 10vh auto 4vh; padding: 0 4vw;
+    opacity: 0.4;
+  }
+  .chapter-marker .line { flex: 1; height: 1px; background: var(--border); }
+  .chapter-marker .label {
+    font-size: 11px; letter-spacing: .18em; color: var(--text-helper);
+    text-transform: uppercase; white-space: nowrap;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+    align-items: center; text-align: center; padding: 10vh 6vw;
+    background: var(--gradient); position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(0,230,160,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero .logo-badge {
+    font-family: var(--sans); font-size: 12px; letter-spacing: .22em;
+    color: var(--accent); margin-bottom: 4vh;
+    padding: 8px 20px; border: 1px solid rgba(0,230,160,0.25); border-radius: 40px;
+    background: rgba(0,230,160,0.05);
+  }
+  .hero h1 {
+    font-family: var(--sans); font-size: clamp(42px, 6vw, 80px);
+    font-weight: 700; letter-spacing: -.03em; line-height: 1.08;
+    max-width: 700px; position: relative; z-index: 1;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero .subtitle {
+    font-size: clamp(15px, 1.3vw, 18px); color: var(--text-secondary);
+    max-width: 520px; margin-top: 3vh; position: relative; z-index: 1;
+  }
+  .hero .scroll-hint {
+    position: absolute; bottom: 6vh; font-size: 11px; letter-spacing: .14em;
+    color: var(--text-helper); animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.8; } }
+
+  /* ── Section Layout ── */
+  .section {
+    max-width: 800px; margin: 0 auto; padding: 6vh 5vw;
+  }
+  .section h2 {
+    font-family: var(--sans); font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 600; letter-spacing: -.02em; margin-bottom: 3vh;
+    color: var(--text-primary);
+  }
+  .section h3 {
+    font-family: var(--sans); font-size: clamp(16px, 1.3vw, 20px);
+    font-weight: 500; color: var(--accent); margin: 4vh 0 1.5vh;
+    letter-spacing: -.01em;
+  }
+  .section p {
+    font-size: clamp(15px, 1.1vw, 17px);
+    color: var(--text-secondary); margin-bottom: 2vh;
+  }
+
+  /* ── Scene Card ── */
+  .scene {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 3.5vh 3vw; margin: 3vh 0;
+    position: relative; overflow: hidden;
+  }
+  .scene .time-badge {
+    position: absolute; top: 0; left: 0;
+    font-size: 10px; letter-spacing: .14em; color: var(--text-helper);
+    padding: 8px 16px; border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border); border-radius: 0 0 8px 0;
+    background: var(--surface-raised);
+  }
+  .scene .narrator {
+    font-size: 13px; color: var(--text-helper); font-style: italic;
+    margin-bottom: 1.5vh;
+  }
+  .scene p { margin-bottom: 1.2vh; }
+  .scene .highlight {
+    color: var(--accent); font-weight: 500;
+  }
+
+  /* ── Dialog ── */
+  .dialog {
+    background: var(--surface-raised); border-left: 3px solid var(--accent-blue);
+    padding: 2vh 2vw; margin: 2vh 0; border-radius: 0 8px 8px 0;
+  }
+  .dialog .speaker {
+    font-size: 11px; letter-spacing: .12em; color: var(--accent-blue);
+    margin-bottom: .6vh; text-transform: uppercase;
+  }
+  .dialog p { font-size: 14px; color: var(--text-primary); margin: 0; }
+
+  /* ── Pain Point Grid ── */
+  .pain-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.2vw; margin: 3vh 0;
+  }
+  .pain-card {
+    background: var(--surface-raised); border: 1px solid var(--border);
+    border-radius: 10px; padding: 2.5vh 2vw; text-align: center;
+  }
+  .pain-card .icon { font-size: 28px; margin-bottom: 1.2vh; }
+  .pain-card .pain-title {
+    font-size: 13px; font-weight: 600; color: var(--accent-red);
+    letter-spacing: .04em; margin-bottom: 1vh;
+  }
+  .pain-card p { font-size: 13px; color: var(--text-helper); }
+
+  /* ── Before / After ── */
+  .compare-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; margin: 3vh 0;
+  }
+  .before-box, .after-box {
+    border-radius: 10px; padding: 3vh 2.5vw;
+  }
+  .before-box {
+    background: rgba(255,94,94,0.06); border: 1px solid rgba(255,94,94,0.2);
+  }
+  .before-box h4 { color: var(--accent-red); font-size: 14px; letter-spacing: .1em; margin-bottom: 1.5vh; }
+  .after-box {
+    background: rgba(0,230,160,0.06); border: 1px solid rgba(0,230,160,0.2);
+  }
+  .after-box h4 { color: var(--accent); font-size: 14px; letter-spacing: .1em; margin-bottom: 1.5vh; }
+  .before-box p, .after-box p { font-size: 14px; margin-bottom: .8vh; }
+
+  /* ── Stat Badge ── */
+  .stat-row {
+    display: flex; gap: 2vw; flex-wrap: wrap; margin: 3vh 0;
+  }
+  .stat-badge {
+    flex: 1; min-width: 140px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 2vh 1.5vw; text-align: center;
+  }
+  .stat-badge .number {
+    font-family: var(--sans); font-size: clamp(28px, 3vw, 40px);
+    font-weight: 700; color: var(--accent); letter-spacing: -.02em;
+  }
+  .stat-badge .label {
+    font-size: 12px; color: var(--text-helper); margin-top: .6vh;
+  }
+
+  /* ── AI Card ── */
+  .ai-card {
+    background: linear-gradient(135deg, rgba(0,230,160,0.08) 0%, rgba(91,156,245,0.06) 100%);
+    border: 1px solid rgba(0,230,160,0.25); border-radius: 12px;
+    padding: 3vh 3vw; margin: 3vh 0; position: relative;
+  }
+  .ai-card::before {
+    content: 'AI'; position: absolute; top: -12px; left: 20px;
+    font-size: 10px; letter-spacing: .2em; color: var(--accent);
+    background: var(--surface); padding: 4px 12px; border-radius: 20px;
+    border: 1px solid rgba(0,230,160,0.3);
+  }
+  .ai-card .rec-line {
+    display: flex; align-items: center; gap: 1vw; margin: 1.5vh 0;
+    padding: 1.5vh 1.5vw; background: rgba(0,230,160,0.05);
+    border-radius: 6px; border-left: 2px solid var(--accent);
+  }
+  .ai-card .rec-rank {
+    font-size: 20px; font-weight: 700; color: var(--accent);
+    min-width: 30px; text-align: center;
+  }
+  .ai-card .rec-body { flex: 1; }
+  .ai-card .rec-player { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+  .ai-card .rec-prop { font-size: 13px; color: var(--text-secondary); }
+  .ai-card .rec-reason { font-size: 12px; color: var(--text-helper); margin-top: .5vh; }
+  .ai-card .rec-score {
+    font-size: 22px; font-weight: 700; color: var(--accent);
+    min-width: 50px; text-align: center;
+  }
+
+  /* ── Flow Diagram ── */
+  .flow-row {
+    display: flex; align-items: center; justify-content: center; gap: 1vw;
+    flex-wrap: wrap; margin: 3vh 0;
+  }
+  .flow-node {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.5vh 1.5vw; text-align: center;
+    font-size: 13px; color: var(--text-secondary);
+  }
+  .flow-node.accent { border-color: var(--accent); color: var(--accent); }
+  .flow-arrow { color: var(--text-helper); font-size: 18px; }
+
+  /* ── Closing ── */
+  .closing {
+    text-align: center; padding: 12vh 6vw; background: var(--gradient);
+    position: relative; overflow: hidden;
+  }
+  .closing::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 40%, rgba(0,230,160,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .closing h2 {
+    font-family: var(--sans); font-size: clamp(30px, 4vw, 48px);
+    font-weight: 700; letter-spacing: -.02em; position: relative; z-index: 1;
+  }
+  .closing h2 span { color: var(--accent); }
+  .closing p {
+    max-width: 520px; margin: 3vh auto; color: var(--text-secondary);
+    position: relative; z-index: 1;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .compare-row { grid-template-columns: 1fr; }
+    .pain-grid { grid-template-columns: 1fr 1fr; }
+    .flow-row { flex-direction: column; gap: 1vh; }
+    .flow-arrow { transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════ HERO ════════════════ -->
+<section class="hero">
+  <div class="logo-badge">HITAI · ORIGIN STORY</div>
+  <h1>一个赌徒的<span>五分钟</span></h1>
+  <p class="subtitle">
+    他每天早上花 45 分钟研究球员数据，下注 5 个道具。<br>
+    直到有一天，他发现了更聪明的方式。
+  </p>
+  <div class="scroll-hint">▾ SCROLL</div>
+</section>
+
+<!-- ════════════════ CHAPTER 1: THE MORNING ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 1</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>早上 7:23，布鲁克林</h2>
+
+  <div class="scene">
+    <div class="time-badge">WEDNESDAY · 7:23 AM</div>
+    <div class="narrator">[ 咖啡还没凉，Mike 已经打开了三个浏览器标签页。]</div>
+    <p>第一个标签：<span class="highlight">Props.cash</span>。Mike 熟练地点进 MLB → Hits → All Games，一张密密麻麻的表格弹出来——Player、Line、Odds、2026、H2H、L5、L10、L20、PROJ、DIFF。27 行数据，绿色红色黄色混在一起，像一盘打翻的 Scrabble。</p>
+    <p>第二个标签：<span class="highlight">DraftKings</span>。他来回对比赔率：Props.cash 上显示 -185，DraftKings 上是 -190，FanDuel 上是 -175。到底哪个是最优？他得手工计算。</p>
+    <p>第三个标签：<span class="highlight">Twitter/X</span>。刷了五分钟，一条伤病更新说某个先发投手赛前被 scratch 了。这是好事还是坏事？他得重新回去看所有数据。</p>
+    <p>咖啡彻底凉了。Mike 叹了口气。他不是不会分析——他分析得很准，去年 ROI +14%。但每天早上这 45 分钟，真的值吗？</p>
+  </div>
+
+  <div class="dialog">
+    <div class="speaker">Mike 的自言自语</div>
+    <p>"我就想知道今天哪五个最值得投。给我理由。然后让我一键下注。就这么简单，为什么没人做这个？"</p>
+  </div>
+</section>
+
+<!-- ════════════════ CHAPTER 2: THE PAIN ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 2</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>Mike 不是一个人</h2>
+  <p>全球有超过 <strong>1.87 亿</strong>活跃体育博彩者，其中至少 <strong>3000 万</strong>人经常投注球员道具。他们每天面临的困境一模一样：</p>
+
+  <div class="pain-grid">
+    <div class="pain-card">
+      <div class="icon">📊</div>
+      <div class="pain-title">数据过载</div>
+      <p>每天上千条盘口，数百名球员，几十个数据维度。信息不是不够，是太多。</p>
+    </div>
+    <div class="pain-card">
+      <div class="icon">⏱️</div>
+      <div class="pain-title">时间黑洞</div>
+      <p>职业玩家每天花 30-60 分钟筛选。休闲玩家根本没这个时间。</p>
+    </div>
+    <div class="pain-card">
+      <div class="icon">🧠</div>
+      <div class="pain-title">认知门槛</div>
+      <p>H2H、DvP、B2B、EDGE、Implied Probability……这些词对小白来说是天书。</p>
+    </div>
+    <div class="pain-card">
+      <div class="icon">🔍</div>
+      <div class="pain-title">工具割裂</div>
+      <p>数据在 Props.cash，赔率在 DraftKings，新闻在 Twitter，下注在 FanDuel。四块屏幕都嫌少。</p>
+    </div>
+  </div>
+
+  <p>现有的解决方案分两种：<strong>数据工具</strong>（Props.cash 让你自己分析）和 <strong>AI 预测</strong>（Rithmm 给你概率，但你自己判断）。没有一种产品敢直接说：<span class="highlight">"打开我，看 Top 5，一键下注。"</span></p>
+  <p>Mike 需要的东西，市场上不存在。或者说，<span class="highlight">2026 年 7 月 22 日之前</span>不存在。</p>
+</section>
+
+<!-- ════════════════ CHAPTER 3: THE TURNING POINT ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 3</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>同一时刻，在另一台电脑前</h2>
+
+  <div class="scene">
+    <div class="time-badge">SAME DAY · 8:15 AM</div>
+    <div class="narrator">[ 屏幕上是 SportsDataIO 的 API 文档、一个 PostgreSQL 数据库的 Schema 图、以及一个标注着 "HitAI v0.1" 的终端窗口。]</div>
+    <p>三个工程师已经连续工作了四周。他们做的事很简单：用 SportsDataIO 的原始比赛数据——每场比赛每位球员的每次击球、每次投篮、每项统计——喂进一个计算引擎，算出每个球员在每种情境下的<span class="highlight">命中率</span>。</p>
+    <p>但这还不够。他们比 Props.cash 多做了一步：在命中率之上，叠加了一个 <span class="highlight">AI 评分层</span>。综合命中率、赔率价值、对手弱点、聪明钱流向、盘口变动——输出一个 0 到 100 的分数。</p>
+    <p>然后让 AI 用自然语言解释："Jordan Walker 连击 11 场，近 10 场 100% 命中，对手投手对左打者打击率高达 .320。强烈推荐 Over 0.5 Hits。"</p>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-badge">
+      <div class="number">12+</div>
+      <div class="label">覆盖运动项目</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">1000+</div>
+      <div class="label">每日分析盘口</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">5</div>
+      <div class="label">Top Picks 秒级决策</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">0-100</div>
+      <div class="label">AI 综合评分</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ CHAPTER 4: BEFORE & AFTER ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 4</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>Mike 的早晨：Before vs After</h2>
+
+  <div class="compare-row">
+    <div class="before-box">
+      <h4>BEFORE — 45 分钟</h4>
+      <p>7:00 打开 Props.cash，开始筛选</p>
+      <p>7:12 切换到 H2H 视图，对比 8 个球员</p>
+      <p>7:25 查 DraftKings 赔率，手工计算 EDGE</p>
+      <p>7:33 刷 Twitter 看伤病更新</p>
+      <p>7:40 回 Props.cash 重新筛选</p>
+      <p>7:43 犹豫：Jazz Chisholm 还是 Tommy Edman？</p>
+      <p>7:45 终于下注 5 个。3 个基于数据，2 个凭直觉。</p>
+      <p style="color: var(--accent-red); margin-top: 1.5vh;">耗时 45 分钟 · 精神疲惫 · 2/5 是猜的</p>
+    </div>
+    <div class="after-box">
+      <h4>AFTER — 2 分钟</h4>
+      <p>7:00 打开 HitAI</p>
+      <p>7:01 首页 Top 5 推荐卡片：AI Score 95 / 89 / 83 / 78 / 76</p>
+      <p>7:01 每条有自然语言理由 + 风险提示</p>
+      <p>7:01 点开 "Why This Pick?" → AI 解释逻辑</p>
+      <p>7:02 点击 "Copy to Sportsbook" → 自动跳转下注</p>
+      <p>7:02 完成。5 个推荐全跟。</p>
+      <p>7:03 咖啡还是热的。</p>
+      <p style="color: var(--accent); margin-top: 1.5vh;">耗时 2 分钟 · 清爽决策 · 5/5 有 AI 背书</p>
+    </div>
+  </div>
+
+  <h3>Top 5 推荐卡片 — 打开即见</h3>
+
+  <div class="ai-card">
+    <div class="rec-line">
+      <div class="rec-rank">★1</div>
+      <div class="rec-body">
+        <div class="rec-player">Jordan Walker · STL</div>
+        <div class="rec-prop">Over 0.5 Hits | -220 | 风险: Low</div>
+        <div class="rec-reason">"连击 11 场，近 10 场命中率 100%，对手投手对左打者打击率 .320。高置信度。"</div>
+      </div>
+      <div class="rec-score">95</div>
+    </div>
+    <div class="rec-line">
+      <div class="rec-rank">★2</div>
+      <div class="rec-body">
+        <div class="rec-player">Tommy Edman · LAD</div>
+        <div class="rec-prop">Over 0.5 Total Bases | -164 | 风险: Low</div>
+        <div class="rec-reason">"近 10 场 90% 超线，对右投生涯打击率 .285，比市场赔率价值高 12%。"</div>
+      </div>
+      <div class="rec-score">89</div>
+    </div>
+    <div class="rec-line">
+      <div class="rec-rank">★3</div>
+      <div class="rec-body">
+        <div class="rec-player">Junior Caminero · TB</div>
+        <div class="rec-prop">Over 1.5 Total Bases | +115 | 风险: Medium</div>
+        <div class="rec-reason">"近 20 场 75% 超线，对手先发投手 ERA 5.12，Sharp Money 流入 Over。"</div>
+      </div>
+      <div class="rec-score">83</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ CHAPTER 5: HOW IT WORKS ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 5</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>幕后：面粉、面包房、私厨</h2>
+  <p>HitAI 的引擎分为四层，每一层都在解决一个具体问题：</p>
+
+  <div class="flow-row">
+    <div class="flow-node">SportsDataIO<br><span style="font-size:11px;color:var(--text-helper)">原始数据 · 面粉</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node">Signal Engine<br><span style="font-size:11px;color:var(--text-helper)">命中率/EDGE 计算</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node accent">AI 评分引擎<br><span style="font-size:11px;color:var(--accent)">0-100 分 + 自然语言</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node">多端分发<br><span style="font-size:11px;color:var(--text-helper)">Web · Discord · Telegram</span></div>
+  </div>
+
+  <p><strong>第一层：数据源。</strong>SportsDataIO 提供实时比分、球员统计、赔率聚合——覆盖 12 项运动，每天更新数百万条数据点。它是面粉，不直接卖给消费者。</p>
+
+  <p><strong>第二层：信号计算引擎。</strong>这是与 Props.cash 对标的核心能力。对每个球员的每个道具，在每种情境下（主客场、对手、休息天数、背靠背、近 5/10/20 场）计算命中率。输出 PROJ、DIFF、EDGE 三大指标。SportsDataIO 的原始 JSON 变成了有意义的数字。</p>
+
+  <p><strong>第三层：AI 评分引擎。</strong>这是 HitAI 独有的、Props.cash 没有的东西。在 EDGE 之上，AI 融合了命中率综合评分（L10 × 0.5 + Season × 0.3 + H2H × 0.2）、赔率价值、Sharp Money 流向、样本量置信度，输出一个 0-100 的分数。同时生成自然语言理由、风险提示、对比市场价值（"比赔率高 12%"）、以及 30 天历史回测胜率。</p>
+
+  <p><strong>第四层：多端分发。</strong>Web Dashboard 提供傻瓜模式（大卡片 Top 5）和进阶模式（完整 SignalBoard 数据表）双界面。Discord Bot 实时推送，Telegram Bot 推送 + 订阅管理。每天早 7 点早报自动推送。Elite 层提供 REST API。</p>
+</section>
+
+<!-- ════════════════ CHAPTER 6: THE 5-SECOND DECISION ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 6</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>5 秒决策 vs 45 分钟分析</h2>
+  <p>HitAI 不是要替代数据分析——它是把数据分析的结果，压缩成了一个 <span class="highlight">5 秒能看懂的东西</span>。</p>
+
+  <div class="scene">
+    <div class="time-badge">CORE PHILOSOPHY</div>
+    <p><span class="highlight">Props.cash 是数据放大镜。</span>给你所有数据，你自己找价值。适合每天有 45 分钟的职业玩家。</p>
+    <p style="margin-top:2vh;"><span class="highlight">HitAI 是 AI 推荐师。</span>告诉你今天该投什么，为什么。适合所有人——从完全不懂的小白，到想节省时间的职业玩家。</p>
+  </div>
+
+  <h3>两种模式，一个人群全覆盖</h3>
+
+  <div class="compare-row">
+    <div class="after-box">
+      <h4>傻瓜模式（默认）</h4>
+      <p>大卡片 Top 5 推荐</p>
+      <p>绿色 = 推荐 · 红色 = 避开</p>
+      <p>所有专业数据默认收起</p>
+      <p>"Why This Pick?" 一键展开 AI 解释</p>
+      <p>"Copy to Sportsbook" 一键跳转</p>
+      <p style="color: var(--accent); margin-top: 1.5vh;">设计目标：5 秒内完成决策</p>
+    </div>
+    <div class="after-box" style="background: rgba(91,156,245,0.06); border-color: rgba(91,156,245,0.2);">
+      <h4 style="color: var(--accent-blue);">进阶模式（一键切换）</h4>
+      <p>完整 SignalBoard 数据表</p>
+      <p>HIT RATES / PROJ / DIFF / EDGE 全维度</p>
+      <p>Context Panel：Sharp Money + 盘口变动</p>
+      <p>多运动 + 多 Prop 类型筛选</p>
+      <p>自然语言搜索："高价值 Total Bases?"</p>
+      <p style="color: var(--accent-blue); margin-top: 1.5vh;">设计目标：给专业玩家完整的武器库</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ CHAPTER 7: THE VISION ════════════════ -->
+<div class="chapter-marker">
+  <div class="line"></div>
+  <div class="label">Chapter 7</div>
+  <div class="line"></div>
+</div>
+
+<section class="section">
+  <h2>不止是工具，是一个决策生态</h2>
+  <p>HitAI 的路线图不只是做一个更聪明的 Props.cash。它要构建一个完整的 AI 驱动决策生态：</p>
+
+  <div class="scene">
+    <div class="time-badge">FULL VISION</div>
+    <p><strong>社区跟单：</strong>看到别人或专家的 AI 推荐，一键复制到自己的投注。排行榜公开 30 天/90 天/全历史胜率，战绩透明。</p>
+    <p><strong>资金模拟器：</strong>输入你的资金，AI 规划最优分配方案——"Walker 40%，Caminero 30%，Clement 30%"。凯利公式驱动的仓位管理。</p>
+    <p><strong>自然语言交互：</strong>语音问 "What's good today?" AI 告诉你。文字问 "今天有哪些高价值 Total Bases？" AI 直接筛选排序。</p>
+    <p><strong>每日早报：</strong>每天早上 7 点（美东时间）推送 Top 5 推荐。比赛结束后自动结算推送结果。用户不用主动打开 App，信息自己找上门。</p>
+    <p><strong>跨市场套利：</strong>Polymarket/Kalshi 的预测市场合约价格 vs 传统博彩赔率隐含概率——当二者出现显著偏差时，自动标记套利机会。</p>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-badge">
+      <div class="number">$14.99</div>
+      <div class="label">Basic 月费 · 每日 15 个实时信号</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">$29.99</div>
+      <div class="label">Pro 月费 · 无限信号 + AI 对话</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">$79.99</div>
+      <div class="label">Elite 月费 · API + 白标 + 定制</div>
+    </div>
+    <div class="stat-badge">
+      <div class="number">65%+</div>
+      <div class="label">目标 AI 推荐胜率</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ CLOSING ════════════════ -->
+<section class="closing">
+  <h2>Mike 的咖啡<br>再也不凉了。</h2>
+  <p>
+    HitAI 做的不是又一个体育数据工具。<br>
+    它做的是把 45 分钟的分析，变成 2 分钟的决策。<br>
+    把 1000 条盘口，提炼成 5 张卡片。<br>
+    把复杂的统计数字，翻译成一句话的理由。
+  </p>
+  <p style="color: var(--accent); font-weight: 500;">
+    AI-First Player Prop Intelligence.<br>
+    打开，看 Top 5，一键下注。就这么简单。
+  </p>
+</section>
+
+</body>
+</html>
