@@ -11,7 +11,7 @@ import { BotPreviewView } from './components/BotPreviewView';
 import { StoryView } from './components/StoryView';
 import { BettingTrackerView, TrackedBet } from './components/BettingTrackerView';
 import { ToastProvider, useToast } from './components/ui/toast-manager';
-import { TOP_5_PROPS, PRO_SIGNAL_BOARD_PROPS, PlayerProp } from './data/mockData';
+import { ALL_PLAYER_PROPS, PlayerProp } from './data/mockData';
 
 const MainApp: React.FC = () => {
   const { toast } = useToast();
@@ -30,16 +30,16 @@ const MainApp: React.FC = () => {
   // Tracked bets list
   const [trackedBets, setTrackedBets] = useState<TrackedBet[]>([
     {
-      prop: TOP_5_PROPS[0],
+      prop: ALL_PLAYER_PROPS[0],
       addedAt: '21:30',
       status: 'pending',
       stakeUnit: 1.5,
     },
   ]);
 
-  // Filter props list
+  // Master Filter function
   const filterList = (list: PlayerProp[]) => {
-    return list.filter((p) => {
+    const filtered = list.filter((p) => {
       if (selectedSport !== 'ALL' && p.sport !== selectedSport) return false;
       if (selectedPropType !== 'ALL' && p.propTypeKey !== selectedPropType) return false;
       if (selectedRisk !== 'ALL' && p.riskLevel !== selectedRisk) return false;
@@ -48,14 +48,25 @@ const MainApp: React.FC = () => {
         const matchPlayer = p.player.toLowerCase().includes(query);
         const matchTeam = p.team.toLowerCase().includes(query);
         const matchProp = p.propType.toLowerCase().includes(query);
-        if (!matchPlayer && !matchTeam && !matchProp) return false;
+        const matchOpponent = p.opponent.toLowerCase().includes(query);
+        const matchReasoning = p.aiReasoning.toLowerCase().includes(query);
+        if (!matchPlayer && !matchTeam && !matchProp && !matchOpponent && !matchReasoning) return false;
       }
       return true;
     });
+
+    // Sort by AI Score descending and re-assign ranks 1..N
+    return [...filtered]
+      .sort((a, b) => b.aiScore - a.aiScore)
+      .map((item, index) => ({
+        ...item,
+        rank: index + 1,
+      }));
   };
 
-  const filteredSimpleList = filterList(TOP_5_PROPS);
-  const filteredProList = filterList(PRO_SIGNAL_BOARD_PROPS);
+  const filteredMasterList = filterList(ALL_PLAYER_PROPS);
+  const filteredSimpleList = filteredMasterList.slice(0, 6);
+  const filteredProList = filteredMasterList;
 
   const handleTrackProp = (prop: PlayerProp) => {
     if (trackedBets.some((b) => b.prop.id === prop.id)) {
@@ -116,7 +127,9 @@ const MainApp: React.FC = () => {
             <StatsHeader />
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-[#e8ecf1]">今日 5 大 AI 顶级精选 (Top Picks)</h2>
+                <h2 className="text-base font-bold text-[#e8ecf1]">
+                  {selectedSport === 'ALL' ? '今日全赛事' : selectedSport} AI 顶级精选 ({filteredSimpleList.length} 条)
+                </h2>
                 <p className="text-xs text-[#64748b]">傻瓜模式 · 12维算法归一化精选 · 5秒极速决策</p>
               </div>
               <span className="text-xs font-mono text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded border border-amber-500/20 hidden sm:inline">
