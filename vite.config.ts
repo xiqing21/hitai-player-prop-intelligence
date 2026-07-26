@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
         '/api/deepseek': {
           target: 'https://api.deepseek.com',
           changeOrigin: true,
-          rewrite: (p) => p.replace(/^\/api\/deepseek/, ''),
+          rewrite: () => '/chat/completions',
           headers: {
             Authorization: `Bearer ${env.DEEPSEEK_API_KEY || ''}`,
           },
@@ -30,9 +30,10 @@ export default defineConfig(({ mode }) => {
           target: 'https://api.sportsdata.io',
           changeOrigin: true,
           rewrite: (p) => {
-            const stripped = p.replace(/^\/api\/sportsdata/, '');
-            const sep = stripped.includes('?') ? '&' : '?';
-            return `${stripped}${sep}key=${env.SPORTSDATAIO_API_KEY || ''}`;
+            // 前端传 /api/sportsdata?path=/v3/...，解出上游路径并附加密钥
+            const u = new URL(p, 'http://localhost');
+            const path = u.searchParams.get('path') || '';
+            return `${path}?key=${env.SPORTSDATAIO_API_KEY || ''}`;
           },
         },
       },

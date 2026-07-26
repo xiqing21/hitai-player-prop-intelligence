@@ -6,7 +6,7 @@ export interface ChatMsg {
   content: string;
 }
 
-const ENDPOINT = '/api/deepseek/chat/completions';
+const ENDPOINT = '/api/deepseek';
 // DeepSeek v4 系列：flash 低延迟，pro 深推理。默认关闭 thinking 保证流式首字延迟。
 const MODEL = 'deepseek-v4-flash';
 

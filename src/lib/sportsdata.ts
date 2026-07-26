@@ -25,7 +25,7 @@ function todayStr(): string {
 }
 
 async function fetchJson(path: string): Promise<any> {
-  const res = await fetch(`/api/sportsdata${path}`);
+  const res = await fetch(`/api/sportsdata?path=${encodeURIComponent(path)}`);
   if (!res.ok) throw new Error(`SportsDataIO ${res.status}`);
   return res.json();
 }

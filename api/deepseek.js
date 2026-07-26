@@ -1,10 +1,14 @@
 export const config = { runtime: 'edge' };
 
-// 生产环境 DeepSeek 代理：密钥保存在 Vercel 环境变量 DEEPSEEK_API_KEY，
-// 前端调用 /api/deepseek/chat/completions，支持 SSE 流式透传。
+// 生产环境 DeepSeek 代理：固定转发 /chat/completions，支持 SSE 流式透传。
+// 密钥保存在 Vercel 环境变量 DEEPSEEK_API_KEY，不进前端 bundle。
 export default async function handler(req) {
-  const url = new URL(req.url);
-  const upstreamPath = url.pathname.replace(/^\/api\/deepseek/, '');
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   if (!process.env.DEEPSEEK_API_KEY) {
     return new Response(JSON.stringify({ error: 'DEEPSEEK_API_KEY not configured' }), {
@@ -13,15 +17,13 @@ export default async function handler(req) {
     });
   }
 
-  const body = req.method === 'POST' ? await req.text() : undefined;
-
-  const upstream = await fetch(`https://api.deepseek.com${upstreamPath}${url.search}`, {
-    method: req.method,
+  const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+    method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
     },
-    body,
+    body: await req.text(),
   });
 
   return new Response(upstream.body, {
