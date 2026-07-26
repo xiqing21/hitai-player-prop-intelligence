@@ -272,6 +272,64 @@ Props.cash 停在"素材展示"，我们的引擎完成后四步：**去水 → 
 
 ---
 
+## 7. Props.cash 登录实地考察（2026-07-26，真实账号一手记录）
+
+> 以下为登录真实账号逐页考察的记录，比公开评测更细，直接验证并补充了前文结论。
+
+### 7.1 经典版主表（props.cash/mlb）
+
+- 表结构：`PLAYER | ODDS(L/O/U 双边) | STR 连击 | 2026 | H2H | L5 | L10 | L20 | 2025 | PROJ | DIFF | BvP(PA/H/BA/HH%)`，默认按赛季命中率降序，颜色分档（绿/红）。
+- Sections 三视图：**Hit Rates / Batter vs Pitcher / NRFI**（首局无得分专区——本身就是热门串关腿市场）。
+- MLB 有 **19 种盘口**（含 Singles/Doubles/Triples、投手 Outs/Hits Allowed/Earned Runs、双向 Fantasy Score）。
+- 免费层只显示前 5 行 + 模糊付费墙；按场次过滤也是付费功能（游戏内切片是付费价值主张）。
+
+### 7.2 球员详情页（信息密度惊人，共 12 个面板）
+
+1. **窗口 pills**：2026/H2H/L5/L10/L20/L30/2025 一键切换，主图为逐场柱状图（标对手+日期），虚线是当前盘口线；
+2. **Alt Lines 滑杆**（0~5）实时改线看命中率：`0.5→-164/80%，1.5→+350/40%，2.5→+1760/10%`；
+3. **情境切片按钮**：HOME/AWAY、LHP/RHP、DAY/NIGHT、REG/PLAYOFFS、0 DAYS REST；
+4. **过程质量指标逐场图**（这是公开评测漏掉的大杀器）：Plate Appearances、**Hard Hits、Barrels、Line Drives、Fly Balls、Max Exit Velo** —— 用击球质量判断"结果命中率是运气还是实力"；
+5. **今日全阵容表**：1-9 棒每人 BA/BABIP/ISO/WOBA/K%/BB%（切 2026/2025/L15/L30/BvP/RHP）；
+6. **Spray Chart + 球场 + 逐小时天气**（风速/温度/时间 —— 棒球全垒打盘的隐藏因子）；
+7. **BvP 面板**：对今日投手的全部历史打席，精确到逐球（球种/球速/结果）；
+8. **Offensive Splits**：打者 vs RHP/LHP 的 ISO/BA 拆分 + 投手 vs RHB/LHB/BHB 拆分（本例：CES 对左投 BA .700/ISO .900，对右投 BA .143 —— 同一个 83% 命中率球员在不同对位下判若两人）；
+9. **Odds 对比（8 家书商）**：同一腿 -165(theScore) 到 -272(Underdog)，价差巨大 —— line shopping 一年省出的就是利润率；
+10. **Pitch Analysis**：打者按球种(Fastball/Offspeed/Breaking)的 WHIFF%/BRL%/K% × 投手球种投放占比 —— 球种级对位建模；
+11. **Historical Lines**：全队近期"结果 vs 线 vs 赔付"流水（聚合指标：Hit Rate 56%、Avg v Line +0.32）—— 可直接算书商在该市场的定价偏差；
+12. **Projections 面板**：该球员全部 11 种盘口的 `PROJ vs LINE vs DIFF` 排序（H +0.09 是唯一正 DIFF，TB -0.4 明显负 DIFF）—— 一眼看出该打谁、该躲谁。
+
+### 7.3 Labs 新版（labs.props.cash，beta）—— 产品进化方向被验证
+
+新版官方目标原话："faster scanning, clearer edges, better context"。三栏布局：
+
+- **左栏 Games**：赛程 + 赔率 + 战绩 + 首发阵容头像；
+- **中栏 Prop Lines**：每行 = 球员 + 盘口 + **L10 迷你柱状图** + 赔率 + 命中率 + **MATCHUP 字母评级 (A~F)** + **EDGE 数值 (±0.x)**；
+- **右栏 Market Movers**：🔥 Most Researched 人群研究热度榜（带排名升降 ▲▼）。
+
+**决定性发现 —— MATCHUP 评级与命中率经常背离**：
+
+| 例子 | 命中率 | 赔率 | MATCHUP | 解读 |
+|---|---|---|---|---|
+| Tyler Locklear O0.5 Hits | 80% (L10) | -336 | **F** | 高命中率但赔率被打穿+对位差 → 陷阱腿 |
+| Taylor Walls O0.5 H+R+RBI | 74% | -151 | **F** | 同上 |
+| Gabriel Moreno O0.5 Singles | 56% | -190 | **A** | 命中率平平但对位极顺 → 价值腿 |
+| Drake Baldwin O0.5 Hits | 69% | -250 | **A-** | 评级与数据共振 → 优质锚腿 |
+
+这证明 Props.cash 自己也在从"晒命中率"进化为"**综合评级 + Edge**"——与 HitAI 的 aiScore + Edge 设计完全同向，且我们已经多走了四步（去水、相关性、EV、Kelly）。
+
+- **Filters 面板**：Overs/Unders 切换、Alt Lines 开关、L10 命中率阈值、BvP 筛选、赔率区间 (-356~+12500)、**Save Filter Combos（保存筛选组合）** —— tipster 的"每日选股器"工作流被产品化；
+- 免费层有"5 left"研究次数配额。
+
+### 7.4 对 HitAI 的直接启示（按优先级）
+
+1. **补 MATCHUP 独立评级**：把对位因子从 aiScore 里拆出来单独显示字母级（我们的引擎已有 DvP 数据，只差展示层）；
+2. **补过程质量维度**：MLB 腿引入 Hard-Hit/Barrel 类"过程指标"作为模型概率的修正项（防连击错觉，SportsDataIO 有 Statcast 类数据）；
+3. **补书商价差**：同一腿多书商赔率价差本身就是 Edge 来源（best line vs worst line 常差 15-20 个美式点）；
+4. **人群热度反向指标**：Market Movers 式的"散户研究热度"可作为反向信号（热度暴涨的腿通常线已被打穿）；
+5. **保存筛选组合 + 每日自动跑**：把 Tipster 的选股器工作流自动化成每日推送。
+
+---
+
 ## 参考来源
 
 - Props.cash 官网与评测
