@@ -10,6 +10,7 @@ import { PricingView } from './components/PricingView';
 import { BotPreviewView } from './components/BotPreviewView';
 import { StoryView } from './components/StoryView';
 import { BettingTrackerView, TrackedBet } from './components/BettingTrackerView';
+import { ParlayBuilderView } from './components/ParlayBuilderView';
 import { ToastProvider, useToast } from './components/ui/toast-manager';
 import { ALL_PLAYER_PROPS, PlayerProp } from './data/mockData';
 
@@ -107,7 +108,7 @@ const MainApp: React.FC = () => {
       />
 
       {/* Sport and Filter Tabs (Visible on Simple & Pro modes) */}
-      {(currentMode === 'simple' || currentMode === 'pro') && (
+      {(currentMode === 'simple' || currentMode === 'pro' || currentMode === 'parlay') && (
         <SportTabs
           selectedSport={selectedSport}
           onSelectSport={setSelectedSport}
@@ -154,6 +155,13 @@ const MainApp: React.FC = () => {
               onOpenPricing={() => setCurrentMode('pricing')}
             />
           </div>
+        )}
+
+        {currentMode === 'parlay' && (
+          <ParlayBuilderView
+            propsList={filteredMasterList}
+            onOpenContext={(p) => setContextProp(p)}
+          />
         )}
 
         {currentMode === 'chat' && (

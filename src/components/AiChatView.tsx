@@ -1,8 +1,25 @@
-import React, { useState } from 'react';
-import { MOCK_PRESET_QUESTIONS, MOCK_AI_RESPONSES, TOP_5_PROPS, PlayerProp } from '../data/mockData';
+import React, { useEffect, useRef, useState } from 'react';
+import { MOCK_PRESET_QUESTIONS, MOCK_AI_RESPONSES, TOP_5_PROPS, ALL_PLAYER_PROPS, PlayerProp } from '../data/mockData';
 import { Button } from './ui/button';
 import { Sparkles, Send, Bot, User, ArrowRight, Copy } from 'lucide-react';
 import { useToast } from './ui/toast-manager';
+import { streamChat, ChatMsg } from '../lib/deepseek';
+
+// 把今日盘口池压缩为 DeepSeek 的系统上下文（按 AI Score 取前 14 条）
+function buildSystemPrompt(): string {
+  const top = [...ALL_PLAYER_PROPS].sort((a, b) => b.aiScore - a.aiScore).slice(0, 14);
+  const lines = top.map(
+    (p) =>
+      `${p.player}(${p.team},${p.sport}) ${p.propType}@${p.odds}[${p.bestBookmaker}] Score:${p.aiScore} 风险:${p.riskLevel} L5:${p.details.l5}% L10:${p.details.l10}% L20:${p.details.l20}% 赛季:${p.details.season}% H2H:${p.details.h2h}% 对位:${p.details.dvp} Edge:${p.details.edge}% 聪明钱:${p.sharpMoney.detected ? '是' : '否'} | ${p.aiReasoning}`
+  );
+  return (
+    '你是 HitAI 自然语言决策助手，一位顶级体育道具投注(player props)分析师。' +
+    '基于下面今日盘口数据用中文回答用户问题，风格：简洁、量化、有明确结论，适当用 emoji，不超过 300 字。' +
+    '若用户问推荐，给出具体腿+理由+风险提示；若问串关，强调相关性结构与 EV 纪律；不要编造数据之外的盘口。' +
+    '始终提醒：投注有风险，AI 分析仅供参考。\n\n【今日盘口数据】\n' +
+    lines.join('\n')
+  );
+}
 
 interface ChatMessage {
   id: string;
@@ -23,70 +40,106 @@ export const AiChatView: React.FC<AiChatViewProps> = ({ initialQuery = '', onOpe
     {
       id: 'm1',
       sender: 'ai',
-      text: '👋 你好！我是 HitAI 自然语言决策助手。你可以问我关于 MLB/NBA/NFL 的任何道具投注分析。',
+      text: '👋 你好！我是 HitAI 自然语言决策助手（DeepSeek 实时驱动）。你可以问我关于 MLB/NBA/NFL 的任何道具投注分析，或让我帮你设计串关。',
       timestamp: '09:00',
     },
-    ...(initialQuery
-      ? [
-          {
-            id: 'm-init-user',
-            sender: 'user' as const,
-            text: initialQuery,
-            timestamp: '09:01',
-          },
-          {
-            id: 'm-init-ai',
-            sender: 'ai' as const,
-            text: MOCK_AI_RESPONSES[initialQuery] || MOCK_AI_RESPONSES['默认'],
-            recommendedProps: TOP_5_PROPS.slice(0, 2),
-            timestamp: '09:01',
-          },
-        ]
-      : []),
   ]);
   const [inputVal, setInputVal] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const historyRef = useRef<ChatMsg[]>([]);
+  const initFiredRef = useRef(false);
 
-  const handleSend = (textToSend: string) => {
-    if (!textToSend.trim()) return;
+  // 根据关键词从盘口池挑推荐卡片（附在 AI 回复下方）
+  const pickRecommendations = (text: string): PlayerProp[] => {
+    let recs: PlayerProp[] = [];
+    if (text.includes('安打') || text.includes('MLB')) {
+      recs = TOP_5_PROPS.filter((p) => p.propTypeKey === 'Hits');
+    } else if (text.includes('低风险') || text.includes('高胜率') || text.includes('稳')) {
+      recs = TOP_5_PROPS.filter((p) => p.riskLevel === 'Low');
+    } else if (text.includes('Ohtani') || text.includes('本垒打')) {
+      recs = TOP_5_PROPS.filter((p) => p.propTypeKey === 'HomeRuns' || p.player.includes('Ohtani'));
+    } else {
+      recs = TOP_5_PROPS.slice(0, 2);
+    }
+    return recs.length > 0 ? recs.slice(0, 2) : TOP_5_PROPS.slice(0, 2);
+  };
 
+  const handleSend = async (textToSend: string) => {
+    if (!textToSend.trim() || isAnalyzing) return;
+
+    const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsg: ChatMessage = {
       id: Math.random().toString(),
       sender: 'user',
       text: textToSend,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now(),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputVal('');
     setIsAnalyzing(true);
 
-    setTimeout(() => {
-      let aiReplyText = MOCK_AI_RESPONSES[textToSend] || MOCK_AI_RESPONSES['默认'];
-      let recs: PlayerProp[] = [];
+    const aiMsgId = Math.random().toString();
+    historyRef.current.push({ role: 'user', content: textToSend });
 
-      if (textToSend.includes('安打') || textToSend.includes('MLB')) {
-        recs = TOP_5_PROPS.filter((p) => p.propTypeKey === 'Hits');
-      } else if (textToSend.includes('低风险') || textToSend.includes('高胜率')) {
-        recs = TOP_5_PROPS.filter((p) => p.riskLevel === 'Low');
-      } else if (textToSend.includes('Ohtani') || textToSend.includes('本垒打')) {
-        recs = TOP_5_PROPS.filter((p) => p.propTypeKey === 'HomeRuns' || p.player.includes('Ohtani'));
-      } else {
-        recs = TOP_5_PROPS.slice(0, 2);
-      }
+    try {
+      // DeepSeek 实时流式回复（带今日盘口上下文 + 多轮历史）
+      let streamStarted = false;
+      const fullText = await streamChat(
+        [
+          { role: 'system', content: buildSystemPrompt() },
+          ...historyRef.current.slice(-8),
+        ],
+        (full) => {
+          if (!streamStarted) {
+            streamStarted = true;
+            setIsAnalyzing(false);
+            setMessages((prev) => [
+              ...prev,
+              { id: aiMsgId, sender: 'ai', text: full, timestamp: now() },
+            ]);
+          } else {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, text: full } : m))
+            );
+          }
+        },
+        { temperature: 0.7, maxTokens: 900 }
+      );
 
-      const aiMsg: ChatMessage = {
-        id: Math.random().toString(),
-        sender: 'ai',
-        text: aiReplyText,
-        recommendedProps: recs.length > 0 ? recs : TOP_5_PROPS.slice(0, 2),
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+      historyRef.current.push({ role: 'assistant', content: fullText });
+      // 流结束后附上推荐卡片
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === aiMsgId ? { ...m, recommendedProps: pickRecommendations(textToSend) } : m
+        )
+      );
+    } catch {
+      // DeepSeek 不可用 → 降级到本地脚本回复
+      const aiReplyText = MOCK_AI_RESPONSES[textToSend] || MOCK_AI_RESPONSES['默认'];
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: aiMsgId,
+          sender: 'ai',
+          text: `（离线模式）${aiReplyText}`,
+          recommendedProps: pickRecommendations(textToSend),
+          timestamp: now(),
+        },
+      ]);
+    } finally {
       setIsAnalyzing(false);
-    }, 800);
+    }
   };
+
+  // 从顶栏搜索进入时自动发起首问
+  useEffect(() => {
+    if (initialQuery && !initFiredRef.current) {
+      initFiredRef.current = true;
+      handleSend(initialQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const handleCopyCard = (prop: PlayerProp) => {
     const textToCopy = `${prop.player} ${prop.propType} @ ${prop.odds} | HitAI Score: ${prop.aiScore}`;

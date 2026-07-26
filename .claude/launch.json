@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "hitai-dev",
+      "runtimeExecutable": "./node_modules/.bin/vite",
+      "runtimeArgs": ["--port", "3000", "--strictPort", "--no-open"],
+      "port": 3000
+    }
+  ]
+}

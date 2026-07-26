@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Sparkles, Search, Layers, Zap, Bot, DollarSign, BookmarkCheck, BookOpen } from 'lucide-react';
+import { Sparkles, Search, Layers, Zap, Bot, DollarSign, BookmarkCheck, BookOpen, Link2 } from 'lucide-react';
 import { Button } from './ui/button';
 
-export type AppMode = 'simple' | 'pro' | 'chat' | 'bots' | 'story' | 'pricing' | 'tracker';
+export type AppMode = 'simple' | 'pro' | 'parlay' | 'chat' | 'bots' | 'story' | 'pricing' | 'tracker';
 
 interface TopBarProps {
   currentMode: AppMode;
@@ -92,6 +92,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Layers className="w-3.5 h-3.5" />
             <span>进阶表格</span>
+          </button>
+
+          <button
+            onClick={() => onModeChange('parlay')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+              currentMode === 'parlay'
+                ? 'bg-amber-500 text-black font-semibold shadow-amber-glow'
+                : 'text-[#94a3b8] hover:text-[#e8ecf1]'
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>串关引擎</span>
           </button>
 
           <button

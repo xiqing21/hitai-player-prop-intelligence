@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlayerProp } from '../data/mockData';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import { X, Sparkles, TrendingUp, ShieldCheck, Copy, BookmarkPlus, ArrowUpRight, Award } from 'lucide-react';
+import { X, Sparkles, TrendingUp, ShieldCheck, Copy, BookmarkPlus, ArrowUpRight, Award, Bot } from 'lucide-react';
 import { useToast } from './ui/toast-manager';
+import { streamChat } from '../lib/deepseek';
+import { buildLegModel } from '../lib/parlayEngine';
 
 interface AiContextDrawerProps {
   prop: PlayerProp | null;
@@ -19,8 +21,45 @@ export const AiContextDrawer: React.FC<AiContextDrawerProps> = ({
   isTracked,
 }) => {
   const { toast } = useToast();
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+
+  // 切换球员时清空上一次的 AI 拆解
+  useEffect(() => {
+    setAiText('');
+    setAiLoading(false);
+  }, [prop?.id]);
 
   if (!prop) return null;
+
+  const legModel = buildLegModel(prop);
+
+  const handleDeepDive = async () => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    setAiText('');
+    try {
+      await streamChat(
+        [
+          {
+            role: 'system',
+            content:
+              '你是 HitAI 的 360° 道具拆解引擎。用中文输出不超过 350 字，结构：📊 数据面(窗口一致性怎么看)；⚔️ 对位面(投打/攻防对位关键点)；💰 价值面(模型概率 vs 市场去水概率的 edge 判断)；🎲 反方风险(最可能翻车的一个场景)；🏁 结论(下注/观望/放弃 + 一句话理由)。语气专业冷静，不夸大。',
+          },
+          {
+            role: 'user',
+            content: `拆解这条盘口：${prop.player}(${prop.team}, ${prop.sport}, ${prop.position}, ${prop.batOrStyle}) ${prop.propType} @ ${prop.odds}[${prop.bestBookmaker}]，对阵 ${prop.opponent}(${prop.opponentPitcherOrDef})。L5:${prop.details.l5}% L10:${prop.details.l10}% L20:${prop.details.l20}% 赛季:${prop.details.season}% H2H:${prop.details.h2h}% 对位:${prop.details.dvp} 预测值:${prop.details.proj} vs 线:${prop.line}。模型概率${(legModel.modelProb * 100).toFixed(1)}%，市场去水概率${(legModel.marketProb * 100).toFixed(1)}%，Edge ${(legModel.edge * 100).toFixed(1)}%。聪明钱:${prop.sharpMoney.detected ? prop.sharpMoney.movement + `，机构占比${prop.sharpMoney.sharpPct}%` : '无异动'}。回测:${prop.backtest.wins}胜${prop.backtest.losses}负。背景:${prop.aiReasoning}`,
+          },
+        ],
+        (full) => setAiText(full),
+        { temperature: 0.5, maxTokens: 700 }
+      );
+    } catch {
+      setAiText('⚠️ DeepSeek 实时拆解暂不可用（API 未配置或网络异常），以上静态量化指标仍然有效。');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleCopy = () => {
     const textToCopy = `${prop.player} (${prop.team}) - ${prop.propType} @ ${prop.odds} (${prop.bestBookmaker}) | HitAI Context Score: ${prop.aiScore}`;
@@ -224,8 +263,39 @@ export const AiContextDrawer: React.FC<AiContextDrawerProps> = ({
             </h4>
             <p className="mt-2 text-[#94a3b8]">{prop.aiReasoning}</p>
             <p className="mt-2 text-[11px] text-[#64748b]">
-              💡 盘口隐含概率为 {((1 / (Math.abs(Number(prop.odds)) / (Math.abs(Number(prop.odds)) + 100))) * 100).toFixed(1)}%，AI 模型预测命中概率 75.0%，存在显著价值溢价。
+              💡 市场去水隐含概率 {(legModel.marketProb * 100).toFixed(1)}%，AI 模型预测命中概率 {(legModel.modelProb * 100).toFixed(1)}%，
+              Edge {legModel.edge >= 0 ? '+' : ''}{(legModel.edge * 100).toFixed(1)}%
+              {legModel.edge > 0.03 ? '，存在显著价值溢价。' : legModel.edge > 0 ? '，价值边际为正。' : '，市场定价已充分，谨慎跟进。'}
             </p>
+          </div>
+
+          {/* DeepSeek 360° 实时拆解 */}
+          <div className="mt-5 p-4 rounded-xl bg-[#151b24] border border-violet-500/30">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-xs font-semibold text-[#e8ecf1] flex items-center gap-1.5">
+                <Bot className="w-3.5 h-3.5 text-violet-400" />
+                DeepSeek 360° 实时拆解
+              </h4>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDeepDive}
+                disabled={aiLoading}
+                className="h-7 text-[10px] px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1"
+              >
+                {aiLoading ? <Bot className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                {aiLoading ? '分析中…' : aiText ? '重新拆解' : '启动 AI 拆解'}
+              </Button>
+            </div>
+            {aiText ? (
+              <p className="text-[11px] text-[#e8ecf1] leading-relaxed whitespace-pre-wrap animate-fadeIn">{aiText}</p>
+            ) : (
+              !aiLoading && (
+                <p className="text-[10px] text-[#64748b]">
+                  点击「启动 AI 拆解」— DeepSeek 将基于 12 维数据实时生成数据面 / 对位面 / 价值面 / 反方风险 / 结论五段式分析。
+                </p>
+              )
+            )}
           </div>
         </div>
 
